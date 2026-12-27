@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FairSplit - Smart Bill Splitter & Expense Settlement</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Custom scrollbar for horizontal pill lists */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .safe-bottom {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .hero-gradient {
+      background: linear-gradient(135deg, #4f46e5 0%, #6366f1 45%, #7c3aed 100%);
+    }
+  </style>
+</head>
+<body class="text-slate-900 antialiased pb-24 lg:pb-12">
+
+  <!-- Top Sticky Header -->
+  <header class="sticky top-0 z-40 border-b border-slate-200/70 bg-white/85 backdrop-blur-md">
+    <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
+      <!-- Left: App Logo & Cloud Status -->
+      <div class="flex min-w-0 items-center gap-2 sm:gap-3">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/30">
+          <i data-lucide="split" class="h-5 w-5"></i>
+        </div>
+        <div class="hidden sm:block">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-extrabold tracking-tight text-slate-900">FairSplit</h1>
+            <span id="db-badge-desktop" class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200/80 whitespace-nowrap">
+              <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+              <span class="db-badge-text">Connecting DB...</span>
+            </span>
+          </div>
+          <p class="text-[11px] font-medium text-slate-500" data-i18n="appSubtitle">Smart Multi-Payer & Live FX Expense Settlement</p>
+        </div>
+        <!-- Mobile Compact Cloud Pill -->
+        <span id="db-badge-mobile" class="inline-flex sm:hidden items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200/80 whitespace-nowrap">
+          <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"></span>
+          <span class="db-badge-text truncate max-w-[105px]">Connecting...</span>
+        </span>
+      </div>
+
+      <!-- Right: Currency, Lang Toggle, Desktop Actions / Mobile Menu -->
+      <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <!-- Master Display Currency Selector -->
+        <div class="relative flex items-center">
+          <select id="master-currency-select" aria-label="Settlement Currency" class="h-9 appearance-none rounded-full border border-slate-200 bg-slate-50 pl-3 pr-7 text-xs font-bold text-slate-800 shadow-sm transition hover:bg-slate-100 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+            <option value="USD">USD ($)</option>
+            <option value="HKD">HKD (HK$)</option>
+            <option value="TWD">TWD (NT$)</option>
+            <option value="JPY">JPY (¥)</option>
+            <option value="CNY">CNY (¥)</option>
+            <option value="EUR">EUR (€)</option>
+            <option value="GBP">GBP (£)</option>
+            <option value="THB">THB (฿)</option>
+            <option value="KRW">KRW (₩)</option>
+            <option value="SGD">SGD (S$)</option>
+            <option value="AUD">AUD (A$)</option>
+            <option value="CAD">CAD (C$)</option>
+          </select>
+          <i data-lucide="chevron-down" class="pointer-events-none absolute right-2 h-3.5 w-3.5 text-slate-500"></i>
+        </div>
+
+        <!-- Clean Single-Line Language Toggle Pill -->
+        <button id="lang-toggle-btn" type="button" class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 active:scale-95 whitespace-nowrap">
+          <i data-lucide="globe" class="h-3.5 w-3.5 text-indigo-600"></i>
+          <span id="lang-toggle-label">EN</span>
+        </button>
+
+        <!-- Desktop Action Buttons -->
+        <div class="hidden lg:flex items-center gap-2">
+          <button id="btn-clear-expenses-desktop" type="button" class="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
+            <i data-lucide="eraser" class="h-3.5 w-3.5 text-slate-500"></i>
+            <span data-i18n="btnClearExp">Clear Expenses</span>
+          </button>
+          <button id="btn-reset-all-desktop" type="button" class="inline-flex h-9 items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3.5 text-xs font-semibold text-rose-700 shadow-sm transition hover:bg-rose-100">
+            <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
+            <span data-i18n="btnResetAll">Reset All Data</span>
+          </button>
+        </div>
+
+        <!-- Mobile Overflow Menu Button -->
+        <div class="relative lg:hidden">
+          <button id="mobile-menu-btn" type="button" aria-label="More options" class="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 active:scale-95">
+            <i data-lucide="more-vertical" class="h-4 w-4"></i>
+          </button>
+          <div id="mobile-menu-dropdown" class="absolute right-0 mt-2 hidden w-48 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1.5 shadow-xl shadow-slate-900/10">
+            <button id="btn-clear-expenses-mobile" type="button" class="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <i data-lucide="eraser" class="h-4 w-4 text-slate-500"></i>
+              <span data-i18n="btnClearExp">Clear Expenses</span>
+            </button>
+            <div class="my-1 border-t border-slate-100"></div>
+            <button id="btn-reset-all-mobile" type="button" class="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50">
+              <i data-lucide="rotate-ccw" class="h-4 w-4"></i>
+              <span data-i18n="btnResetAll">Reset All Data</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="mx-auto max-w-6xl space-y-5 px-3 pt-4 sm:px-6 sm:pt-6">
+
+    <!-- KPI Summary Section -->
+    <section class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+      <!-- Total Group Spend (Full width on mobile, Hero Card) -->
+      <div class="hero-gradient relative col-span-2 overflow-hidden rounded-3xl p-5 text-white shadow-lg shadow-indigo-500/20 lg:col-span-1">
+        <div class="pointer-events-none absolute -right-6 -top-6 h-28 w-28 rounded-full bg-white/10 blur-xl"></div>
+        <div class="pointer-events-none absolute -bottom-8 -left-6 h-24 w-24 rounded-full bg-purple-300/20 blur-xl"></div>
+        <div class="relative flex items-start justify-between">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-indigo-100" data-i18n="kpiTotalLabel">TOTAL GROUP SPEND</p>
+            <p id="kpi-total-spend" class="mt-1.5 text-3xl font-extrabold tracking-tight">$0.00</p>
+            <p id="kpi-total-sub" class="mt-1 text-xs font-medium text-indigo-100/90">Across 0 expense entries</p>
+          </div>
+          <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-sm">
+            <i data-lucide="wallet" class="h-5 w-5 text-white"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- Participants Count -->
+      <div class="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400" data-i18n="kpiPeopleLabel">PARTICIPANTS</p>
+            <p id="kpi-people-count" class="mt-1.5 text-2xl font-extrabold text-slate-900 sm:text-3xl">0</p>
+            <p class="mt-1 text-[11px] font-medium text-slate-500" data-i18n="kpiPeopleSub">Auto-recalculates when members join</p>
+          </div>
+          <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+            <i data-lucide="users" class="h-4 w-4 sm:h-5 sm:w-5"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- Average Fair Share -->
+      <div class="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400" data-i18n="kpiAvgLabel">AVERAGE FAIR SHARE</p>
+            <p id="kpi-avg-share" class="mt-1.5 text-2xl font-extrabold text-slate-900 sm:text-3xl">$0.00</p>
+            <p class="mt-1 text-[11px] font-medium text-slate-500" data-i18n="kpiAvgSub">Based on active split rules</p>
+          </div>
+          <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+            <i data-lucide="scale" class="h-4 w-4 sm:h-5 sm:w-5"></i>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Participants Section -->
+    <section id="section-people" class="scroll-mt-20 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-6">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-base font-extrabold text-slate-900 sm:text-lg" data-i18n="peopleTitle">Participants</h2>
+            <span id="people-badge-count" class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700">0 people</span>
+          </div>
+          <p class="mt-0.5 text-xs text-slate-500" data-i18n="peopleSubtitle">Add anyone sharing the bill (even if they paid $0). Click a card to select them as payer.</p>
+        </div>
+
+        <!-- Add Person Form -->
+        <form id="add-person-form" class="flex w-full gap-2 sm:w-auto">
+          <div class="relative flex-1 sm:w-56">
+            <i data-lucide="user-plus" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+            <input id="person-name-input" type="text" required placeholder="Enter participant name..." data-i18n-placeholder="personPlaceholder" class="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm font-medium text-slate-900 placeholder-slate-400 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20" />
+          </div>
+          <button type="submit" class="inline-flex shrink-0 items-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-slate-800 active:scale-95 sm:text-sm">
+            <i data-lucide="plus" class="h-4 w-4"></i>
+            <span data-i18n="btnAddPerson">Add Person</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Participants Grid -->
+      <div id="participants-grid" class="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- Main 2-Column Workspace (Desktop) -->
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+
+      <!-- Left Column: Add Bill Forms + Expense History -->
+      <div class="space-y-5 lg:col-span-7">
+
+        <!-- Add Bill Card -->
+        <section id="section-add" class="scroll-mt-20 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-6">
+          <!-- Mode Tabs -->
+          <div class="grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-100 p-1.5">
+            <button id="tab-multi" type="button" class="flex items-center justify-center gap-1.5 rounded-xl bg-white py-2.5 text-xs font-bold text-indigo-700 shadow-sm transition sm:text-sm">
+              <i data-lucide="receipt" class="h-4 w-4"></i>
+              <span data-i18n="tabMulti">Multi-Payer Items</span>
+            </button>
+            <button id="tab-single" type="button" class="flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold text-slate-600 transition hover:text-slate-900 sm:text-sm">
+              <i data-lucide="hand-coins" class="h-4 w-4"></i>
+              <span data-i18n="tabSingle">One Person Paid First</span>
+            </button>
+          </div>
+
+          <!-- Form A: Multi-Payer Item -->
+          <form id="expense-form" class="mt-5 space-y-4">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label class="mb-1.5 block text-xs font-bold text-slate-700" data-i18n="labelDesc">Item Description</label>
+                <input id="exp-desc" type="text" required placeholder="e.g. Dinner, Taxi, Hotel..." data-i18n-placeholder="descPlaceholder" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm font-medium text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20" />
+              </div>
+
+              <div>
+                <label class="mb-1.5 block text-xs font-bold text-slate-700" data-i18n="labelAmount">Amount & Currency</label>
+                <div class="flex gap-2">
+                  <input id="exp-amount" type="number" step="0.01" min="0.01" required placeholder="0.00" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm font-bold text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20" />
+                  <select id="exp-currency" aria-label="Expense Currency" class="w-24 shrink-0 rounded-2xl border border-slate-200 bg-slate-50 px-2.5 py-3 text-xs font-bold text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                    <option value="USD">USD</option>
+                    <option value="HKD">HKD</option>
+                    <option value="TWD">TWD</option>
+                    <option value="JPY">JPY</option>
+                    <option value="CNY">CNY</option>
+                    <option value="EUR">EUR</option>
+                    <option value="GBP">GBP</option>
+                    <option value="THB">THB</option>
+                    <option value="KRW">KRW</option>
+                    <option value="SGD">SGD</option>
+                    <option value="AUD">AUD</option>
+                    <option value="CAD">CAD</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Paid By Selector -->
+            <div>
+              <label class="mb-1.5 block text-xs font-bold text-slate-700" data-i18n="labelPaidBy">Paid By</label>
+              <div id="multi-payer-chips" class="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <!-- Split Among Checkboxes -->
+            <div>
+              <div class="mb-1.5 flex items-center justify-between">
+                <label class="text-xs font-bold text-slate-700" data-i18n="labelSplitAmong">Split Equally Among</label>
+                <button id="btn-toggle-all-split" type="button" class="text-[11px] font-bold text-indigo-600 hover:underline" data-i18n="btnSelectAll">Select All</button>
+              </div>
+              <div id="multi-split-chips" class="flex flex-wrap gap-2">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <button type="submit" class="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 py-3.5 text-sm font-bold text-white shadow-md shadow-indigo-500/25 transition hover:bg-indigo-700 active:scale-[0.98]">
+              <i data-lucide="plus-circle" class="h-4 w-4"></i>
+              <span data-i18n="btnAddExpense">Add Expense</span>
+            </button>
+          </form>
+
+          <!-- Form B: One Person Paid First (Quick Lump Sum) -->
+          <form id="single-payer-form" class="mt-5 hidden space-y-4">
+            <div class="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-3.5 text-xs font-medium text-indigo-900" data-i18n="singleModeHint">
+              Quickly log a total bill that one person covered upfront—automatically split equally among everyone selected below.
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label class="mb-1.5 block text-xs font-bold text-slate-700" data-i18n="labelDesc">Item Description</label>
+                <input id="single-desc" type="text" required placeholder="e.g. Whole trip hotel & food" data-i18n-placeholder="singleDescPlaceholder" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm font-medium text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20" />
+              </div>
+
+              <div>
+                <label class="mb-1.5 block text-xs font-bold text-slate-700" data-i18n="labelAmount">Amount & Currency</label>
+                <div class="flex gap-2">
+                  <input id="single-amount" type="number" step="0.01" min="0.01" required placeholder="0.00" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm font-bold text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20" />
+                  <select id="single-currency" aria-label="Single Expense Currency" class="w-24 shrink-0 rounded-2xl border border-slate-200 bg-slate-50 px-2.5 py-3 text-xs font-bold text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                    <option value="USD">USD</option>
+                    <option value="HKD">HKD</option>
+                    <option value="TWD">TWD</option>
+                    <option value="JPY">JPY</option>
+                    <option value="CNY">CNY</option>
+                    <option value="EUR">EUR</option>
+                    <option value="GBP">GBP</option>
+                    <option value="THB">THB</option>
+                    <option value="KRW">KRW</option>
+                    <option value="SGD">SGD</option>
+                    <option value="AUD">AUD</option>
+                    <option value="CAD">CAD</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label class="mb-1.5 block text-xs font-bold text-slate-700" data-i18n="labelWhoPaidAll">Who Paid First?</label>
+              <div id="single-payer-chips" class="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <button type="submit" class="flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 py-3.5 text-sm font-bold text-white shadow-md shadow-violet-500/25 transition hover:bg-violet-700 active:scale-[0.98]">
+              <i data-lucide="zap" class="h-4 w-4"></i>
+              <span data-i18n="btnAddSingleBill">Split Total Equally</span>
+            </button>
+          </form>
+        </section>
+
+        <!-- Expense History Section -->
+        <section id="section-history" class="scroll-mt-20 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-6">
+          <div class="mb-4 flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900 sm:text-lg" data-i18n="historyTitle">Expense Log</h2>
+              <p class="text-xs text-slate-500" data-i18n="historySubtitle">Converted live to your selected settlement currency</p>
+            </div>
+            <span id="history-count-badge" class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">0</span>
+          </div>
+          <div id="expense-list-container" class="space-y-2.5">
+            <!-- Rendered by JS -->
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: Settlement Plan & Net Balances -->
+      <div class="space-y-5 lg:col-span-5">
+        <section id="section-settle" class="scroll-mt-20 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-6">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900 sm:text-lg" data-i18n="settlementTitle">Fair Settlement Plan</h2>
+              <p class="text-xs text-slate-500" data-i18n="settlementSubtitle">Simplified debts for minimum transfers</p>
+            </div>
+            <button id="btn-copy-summary" type="button" class="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-slate-800 active:scale-95">
+              <i data-lucide="copy" class="h-3.5 w-3.5"></i>
+              <span data-i18n="btnCopy">Copy Summary</span>
+            </button>
+          </div>
+          <div id="settlement-list-container" class="mt-4 space-y-2.5">
+            <!-- Rendered by JS -->
+          </div>
+        </section>
+
+        <section class="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-6">
+          <div class="mb-4">
+            <h2 class="text-base font-extrabold text-slate-900 sm:text-lg" data-i18n="balancesTitle">Individual Net Balances</h2>
+            <p class="text-xs text-slate-500" data-i18n="balancesSubtitle">Total Paid vs. Fair Share</p>
+          </div>
+          <div id="balances-list-container" class="space-y-2">
+            <!-- Rendered by JS -->
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Mobile Bottom Navigation Dock -->
+  <nav class="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/90 backdrop-blur-lg lg:hidden">
+    <div class="mx-auto grid max-w-md grid-cols-4 px-2 py-1.5">
+      <a href="#section-people" class="flex flex-col items-center gap-0.5 rounded-xl py-1 text-slate-600 transition hover:bg-slate-50 hover:text-indigo-600">
+        <i data-lucide="users" class="h-5 w-5"></i>
+        <span class="text-[10px] font-bold" data-i18n="navPeople">People</span>
+      </a>
+      <a href="#section-add" class="flex flex-col items-center gap-0.5 rounded-xl py-1 text-indigo-600 transition hover:bg-indigo-50">
+        <i data-lucide="plus-circle" class="h-5 w-5"></i>
+        <span class="text-[10px] font-bold" data-i18n="navAdd">Add Bill</span>
+      </a>
+      <a href="#section-history" class="flex flex-col items-center gap-0.5 rounded-xl py-1 text-slate-600 transition hover:bg-slate-50 hover:text-indigo-600">
+        <i data-lucide="receipt" class="h-5 w-5"></i>
+        <span class="text-[10px] font-bold" data-i18n="navHistory">History</span>
+      </a>
+      <a href="#section-settle" class="flex flex-col items-center gap-0.5 rounded-xl py-1 text-slate-600 transition hover:bg-slate-50 hover:text-indigo-600">
+        <i data-lucide="badge-dollar-sign" class="h-5 w-5"></i>
+        <span class="text-[10px] font-bold" data-i18n="navSettle">Settle</span>
+      </a>
+    </div>
+  </nav>
+
+  <!-- Toast Notification (replaces alert()) -->
+  <div id="toast" class="pointer-events-none fixed left-1/2 top-20 z-50 -translate-x-1/2 translate-y-2 rounded-full bg-slate-900/95 px-4 py-2 text-xs font-bold text-white opacity-0 shadow-xl transition-all duration-200"></div>
+
+  <!-- Firebase + App Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+    // Firebase Config (replace with your project config if different)
+    const firebaseConfig = {
+      apiKey: "",
+      authDomain: "database-lock.firebaseapp.com",
+      projectId: "database-lock",
+      storageBucket: "database-lock.firebasestorage.app",
+      messagingSenderId: "",
+      appId: ""
+    };
+
+    const APP_ID = "fairsplit-default";
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let unsubscribeDoc = null;
+    let cloudAvailable = false;
+
+    // App State
+    let participantsList = [];
+    let expenses = [];
+    let settledTransfers = {};
+    let selectedCurrency = "HKD";
+    let currentLang = "en";
+    let selectedMultiPayer = "";
+    let selectedSinglePayer = "";
+    let selectedSplitSet = new Set();
+
+    // Exchange Rates relative to USD (fallback values updated live by open.er-api.com)
+    let fxRates = {
+      USD: 1,
+      HKD: 7.78,
+      TWD: 32.1,
+      JPY: 151.5,
+      CNY: 7.24,
+      EUR: 0.92,
+      GBP: 0.79,
+      THB: 34.5,
+      KRW: 1385,
+      SGD: 1.34,
+      AUD: 1.52,
+      CAD: 1.39
+    };
+
+    const currencySymbols = {
+      USD: "$",
+      HKD: "HK$",
+      TWD: "NT$",
+      JPY: "¥",
+      CNY: "¥",
+      EUR: "€",
+      GBP: "£",
+      THB: "฿",
+      KRW: "₩",
+      SGD: "S$",
+      AUD: "A$",
+      CAD: "C$"
+    };
+
+    // Translations
+    const i18n = {
+      zh: {
+        appSubtitle: "智能多人分帳與即時匯率結算",
+        btnClearExp: "清除消費紀錄",
+        btnResetAll: "重設所有資料",
+        kpiTotalLabel: "總群組消費",
+        kpiPeopleLabel: "參與人數",
+        kpiPeopleSub: "新增成員後自動重新計算",
+        kpiAvgLabel: "平均每人分攤",
+        kpiAvgSub: "依各項分攤規則計算",
+        peopleTitle: "參與成員管理",
+        peopleSubtitle: "新增所有參與分帳的人（即使墊付 $0 也能加入分攤）。點擊卡片可快速設為付款人。",
+        personPlaceholder: "輸入新成員名稱...",
+        btnAddPerson: "新增成員",
+        emptyPeople: "尚未新增任何成員，請在上方輸入姓名加入。",
+        peopleUnit: "人",
+        paidLabel: "已墊付",
+        owedTag: "應收回",
+        owesTag: "需補付",
+        evenTag: "已結清",
+        noExpTag: "尚無消費",
+        tabMulti: "多人各自墊付項目",
+        tabSingle: "一人先墊付・其他人平分",
+        labelDesc: "消費項目說明",
+        descPlaceholder: "例如：晚餐、的士、酒店...",
+        singleDescPlaceholder: "例如：整趟行程住宿與餐費",
+        labelAmount: "金額與幣別",
+        labelPaidBy: "付款人（誰先墊付）",
+        labelWhoPaidAll: "誰先墊付總額？",
+        labelSplitAmong: "參與平分成員",
+        btnSelectAll: "全選",
+        btnAddExpense: "新增消費紀錄",
+        btnAddSingleBill: "一鍵平分總金額",
+        singleModeHint: "快速記錄由某一人先代墊的總金額，並自動平均分攤給目前所有參與成員。",
+        historyTitle: "消費紀錄明細",
+        historySubtitle: "已依即時匯率換算為上方結算幣別",
+        emptyHistory: "尚未新增任何消費紀錄。",
+        settlementTitle: "公平結算轉帳建議",
+        settlementSubtitle: "已自動抵銷債務，最少轉帳次數結清",
+        btnCopy: "複製結算摘要",
+        noTransfersNeeded: "目前無需任何轉帳，大家收支已完全平衡！",
+        noTransfersNoExp: "尚未新增任何消費紀錄，記一筆後會自動計算結算建議。",
+        paysArrow: "支付給",
+        balancesTitle: "個人收支淨額",
+        balancesSubtitle: "實際墊付 vs. 應分攤金額",
+        navPeople: "成員",
+        navAdd: "記一筆",
+        navHistory: "明細",
+        navSettle: "結算",
+        toastCopied: "已複製結算摘要！",
+        toastNeedPerson: "請先新增至少一位參與成員！",
+        toastAddedExp: "已新增消費紀錄",
+        toastCleared: "已清除所有消費紀錄",
+        toastReset: "已重設所有資料",
+        dbConnecting: "連線資料庫中...",
+        dbSaving: "正在同步雲端...",
+        dbSaved: "已同步雲端資料庫",
+        dbOffline: "本機暫存模式",
+        acrossPrefix: "共 ",
+        acrossSuffix: " 筆消費項目",
+        splitAmongText: "分攤：",
+        paidByPrefix: "付款："
+      },
+      en: {
+        appSubtitle: "Smart Multi-Payer & Live FX Expense Settlement",
+        btnClearExp: "Clear Expenses",
+        btnResetAll: "Reset All Data",
+        kpiTotalLabel: "TOTAL GROUP SPEND",
+        kpiPeopleLabel: "PARTICIPANTS",
+        kpiPeopleSub: "Auto-recalculates when members join",
+        kpiAvgLabel: "AVERAGE FAIR SHARE",
+        kpiAvgSub: "Based on active split rules",
+        peopleTitle: "Participants",
+        peopleSubtitle: "Add anyone sharing the bill (even if they paid $0). Click a card to select them as payer.",
+        personPlaceholder: "Enter participant name...",
+        btnAddPerson: "Add Person",
+        emptyPeople: "No participants yet. Add someone above to get started.",
+        peopleUnit: "people",
+        paidLabel: "Paid",
+        owedTag: "Gets back",
+        owesTag: "Owes",
+        evenTag: "Settled",
+        noExpTag: "No expenses",
+        tabMulti: "Multi-Payer Items",
+        tabSingle: "One Person Paid First",
+        labelDesc: "Item Description",
+        descPlaceholder: "e.g. Dinner, Taxi, Hotel...",
+        singleDescPlaceholder: "e.g. Whole trip hotel & food",
+        labelAmount: "Amount & Currency",
+        labelPaidBy: "Paid By",
+        labelWhoPaidAll: "Who Paid First?",
+        labelSplitAmong: "Split Equally Among",
+        btnSelectAll: "Select All",
+        btnAddExpense: "Add Expense",
+        btnAddSingleBill: "Split Total Equally",
+        singleModeHint: "Quickly log a total bill that one person covered upfront—automatically split equally among everyone.",
+        historyTitle: "Expense Log",
+        historySubtitle: "Converted live to your selected settlement currency",
+        emptyHistory: "No expenses recorded yet.",
+        settlementTitle: "Fair Settlement Plan",
+        settlementSubtitle: "Simplified debts for minimum transfers",
+        btnCopy: "Copy Summary",
+        noTransfersNeeded: "All settled! No transfers needed.",
+        noTransfersNoExp: "No expenses added yet. Add a bill to calculate transfers.",
+        paysArrow: "pays",
+        balancesTitle: "Individual Net Balances",
+        balancesSubtitle: "Total Paid vs. Fair Share",
+        navPeople: "People",
+        navAdd: "Add Bill",
+        navHistory: "History",
+        navSettle: "Settle",
+        toastCopied: "Settlement summary copied!",
+        toastNeedPerson: "Please add at least one participant first!",
+        toastAddedExp: "Expense added",
+        toastCleared: "All expenses cleared",
+        toastReset: "All data reset",
+        dbConnecting: "Connecting DB...",
+        dbSaving: "Saving to Cloud...",
+        dbSaved: "Saved to Cloud",
+        dbOffline: "Local Session Mode",
+        acrossPrefix: "Across ",
+        acrossSuffix: " expense entries",
+        splitAmongText: "Split: ",
+        paidByPrefix: "Paid by "
+      }
+    };
+
+    function t(key) {
+      return (i18n[currentLang] && i18n[currentLang][key]) || i18n.en[key] || key;
+    }
+
+    function escapeHTML(str) {
+      return String(str || "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[m]));
+    }
+
+    function convertAmount(amount, fromCurr, toCurr) {
+      const f = fxRates[fromCurr] || 1;
+      const to = fxRates[toCurr] || 1;
+      if (!Number.isFinite(f) || f <= 0 || !Number.isFinite(to) || to <= 0) return amount;
+      return (amount / f) * to;
+    }
+
+    function formatCurrency(amount, curr = selectedCurrency) {
+      const sym = currencySymbols[curr] || curr + " ";
+      const decimals = (curr === "JPY" || curr === "KRW") ? 0 : 2;
+      return `${sym}${Number(amount || 0).toLocaleString(undefined, {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      })}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove("opacity-0", "translate-y-2");
+      el.classList.add("opacity-100", "translate-y-0");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        el.classList.remove("opacity-100", "translate-y-0");
+        el.classList.add("opacity-0", "translate-y-2");
+      }, 2200);
+    }
+
+    function updateDbBadge(state) {
+      const map = {
+        connecting: { text: t("dbConnecting"), bg: "bg-amber-50", textCol: "text-amber-700", ring: "ring-amber-200/80", dot: "bg-amber-500" },
+        saving: { text: t("dbSaving"), bg: "bg-sky-50", textCol: "text-sky-700", ring: "ring-sky-200/80", dot: "bg-sky-500" },
+        saved: { text: t("dbSaved"), bg: "bg-emerald-50", textCol: "text-emerald-700", ring: "ring-emerald-200/80", dot: "bg-emerald-500" },
+        offline: { text: t("dbOffline"), bg: "bg-slate-100", textCol: "text-slate-600", ring: "ring-slate-200", dot: "bg-slate-400" }
+      };
+      const cfg = map[state] || map.offline;
+      ["db-badge-desktop", "db-badge-mobile"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.className = id === "db-badge-desktop"
+          ? `inline-flex items-center gap-1.5 rounded-full ${cfg.bg} px-2.5 py-0.5 text-[11px] font-semibold ${cfg.textCol} ring-1 ring-inset ${cfg.ring} whitespace-nowrap`
+          : `inline-flex sm:hidden items-center gap-1 rounded-full ${cfg.bg} px-2.5 py-1 text-[11px] font-semibold ${cfg.textCol} ring-1 ring-inset ${cfg.ring} whitespace-nowrap`;
+        const dot = el.querySelector("span:first-child");
+        const txt = el.querySelector(".db-badge-text");
+        if (dot) dot.className = `h-1.5 w-1.5 shrink-0 rounded-full ${cfg.dot}`;
+        if (txt) txt.textContent = cfg.text;
+      });
+    }
+
+    function saveLocalBackup() {
+      try {
+        localStorage.setItem("fairsplit_state_v2", JSON.stringify({
+          participantsList,
+          expenses,
+          settledTransfers,
+          selectedCurrency,
+          currentLang,
+          updatedAt: Date.now()
+        }));
+      } catch (e) { /* ignore storage errors */ }
+    }
+
+    function loadLocalBackup() {
+      try {
+        const raw = localStorage.getItem("fairsplit_state_v2");
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (Array.isArray(data.participantsList)) participantsList = data.participantsList;
+        if (Array.isArray(data.expenses)) expenses = data.expenses;
+        if (data.settledTransfers && typeof data.settledTransfers === "object") settledTransfers = data.settledTransfers;
+        if (data.selectedCurrency) selectedCurrency = data.selectedCurrency;
+        if (data.currentLang === "zh" || data.currentLang === "en") currentLang = data.currentLang;
+      } catch (e) { /* ignore parse errors */ }
+    }
+
+    async function persistState() {
+      saveLocalBackup();
+      if (!cloudAvailable || !db || !currentUser) return;
+      try {
+        updateDbBadge("saving");
+        const ref = doc(db, "artifacts", APP_ID, "users", currentUser.uid, "fairsplit", "workspace");
+        await setDoc(ref, {
+          participantsList,
+          expenses,
+          settledTransfers,
+          selectedCurrency,
+          currentLang,
+          updatedAt: Date.now()
+        });
+        updateDbBadge("saved");
+      } catch (e) {
+        updateDbBadge("offline");
+      }
+    }
+
+    function computeBalances() {
+      const balances = {};
+      participantsList.forEach((p) => {
+        balances[p] = { name: p, paid: 0, share: 0, net: 0 };
+      });
+      let totalInMaster = 0;
+
+      expenses.forEach((exp) => {
+        const amt = convertAmount(Number(exp.amount) || 0, exp.currency || selectedCurrency, selectedCurrency);
+        totalInMaster += amt;
+        if (balances[exp.payer]) {
+          balances[exp.payer].paid += amt;
+        }
+        const splitAmong = (Array.isArray(exp.splitAmong) && exp.splitAmong.length > 0)
+          ? exp.splitAmong.filter((p) => balances[p])
+          : participantsList;
+        if (splitAmong.length > 0) {
+          const perHead = amt / splitAmong.length;
+          splitAmong.forEach((p) => {
+            if (balances[p]) balances[p].share += perHead;
+          });
+        }
+      });
+
+      Object.values(balances).forEach((b) => {
+        b.net = b.paid - b.share;
+      });
+
+      return { balances, totalInMaster };
+    }
+
+    function computeSettlements(balances) {
+      const debtors = [];
+      const creditors = [];
+      Object.values(balances).forEach((b) => {
+        if (b.net < -0.005) debtors.push({ name: b.name, amt: Math.abs(b.net) });
+        else if (b.net > 0.005) creditors.push({ name: b.name, amt: b.net });
+      });
+      debtors.sort((a, b) => b.amt - a.amt);
+      creditors.sort((a, b) => b.amt - a.amt);
+
+      const transfers = [];
+      let i = 0;
+      let j = 0;
+      while (i < debtors.length && j < creditors.length) {
+        const pay = Math.min(debtors[i].amt, creditors[j].amt);
+        if (pay > 0.005) {
+          transfers.push({ from: debtors[i].name, to: creditors[j].name, amount: pay });
+        }
+        debtors[i].amt -= pay;
+        creditors[j].amt -= pay;
+        if (debtors[i].amt < 0.005) i++;
+        if (creditors[j].amt < 0.005) j++;
+      }
+      return transfers;
+    }
+
+    function applyTranslations() {
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        el.textContent = t(el.getAttribute("data-i18n"));
+      });
+      document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+        el.placeholder = t(el.getAttribute("data-i18n-placeholder"));
+      });
+      const langLabel = document.getElementById("lang-toggle-label");
+      if (langLabel) langLabel.textContent = currentLang === "zh" ? "EN" : "中文";
+      const masterSel = document.getElementById("master-currency-select");
+      if (masterSel) masterSel.value = selectedCurrency;
+    }
+
+    function render() {
+      applyTranslations();
+
+      if (!participantsList.includes(selectedMultiPayer)) {
+        selectedMultiPayer = participantsList[0] || "";
+      }
+      if (!participantsList.includes(selectedSinglePayer)) {
+        selectedSinglePayer = participantsList[0] || "";
+      }
+      selectedSplitSet.forEach((p) => {
+        if (!participantsList.includes(p)) selectedSplitSet.delete(p);
+      });
+      if (selectedSplitSet.size === 0 && participantsList.length > 0) {
+        participantsList.forEach((p) => selectedSplitSet.add(p));
+      }
+
+      const { balances, totalInMaster } = computeBalances();
+      const transfers = computeSettlements(balances);
+
+      // Update KPIs
+      document.getElementById("kpi-total-spend").textContent = formatCurrency(totalInMaster);
+      document.getElementById("kpi-total-sub").textContent = `${t("acrossPrefix")}${expenses.length}${t("acrossSuffix")}`;
+      document.getElementById("kpi-people-count").textContent = String(participantsList.length);
+      document.getElementById("people-badge-count").textContent = `${participantsList.length} ${t("peopleUnit")}`;
+      document.getElementById("history-count-badge").textContent = String(expenses.length);
+      const avgShare = participantsList.length > 0 ? totalInMaster / participantsList.length : 0;
+      document.getElementById("kpi-avg-share").textContent = formatCurrency(avgShare);
+
+      // Render Participants Grid
+      const grid = document.getElementById("participants-grid");
+      if (participantsList.length === 0) {
+        grid.innerHTML = `<div class="col-span-full rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center text-xs font-medium text-slate-500">${escapeHTML(t("emptyPeople"))}</div>`;
+      } else {
+        const avatarColors = [
+          "bg-indigo-100 text-indigo-700",
+          "bg-emerald-100 text-emerald-700",
+          "bg-violet-100 text-violet-700",
+          "bg-amber-100 text-amber-700",
+          "bg-rose-100 text-rose-700",
+          "bg-sky-100 text-sky-700"
+        ];
+        grid.innerHTML = participantsList.map((name, idx) => {
+          const b = balances[name] || { paid: 0, net: 0 };
+          const isSelected = selectedMultiPayer === name;
+          const color = avatarColors[idx % avatarColors.length];
+          const netBadge = expenses.length === 0
+            ? `<span class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">${t("noExpTag")}</span>`
+            : b.net > 0.005
+              ? `<span class="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">${t("owedTag")} +${formatCurrency(b.net)}</span>`
+              : b.net < -0.005
+                ? `<span class="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">${t("owesTag")} -${formatCurrency(Math.abs(b.net))}</span>`
+                : `<span class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">${t("evenTag")}</span>`;
+          return `
+            <div data-select-person="${escapeHTML(name)}" class="group relative flex cursor-pointer items-center justify-between rounded-2xl border p-3 transition ${isSelected ? "border-indigo-400 bg-indigo-50/40 ring-2 ring-indigo-500/15" : "border-slate-200 bg-white hover:border-slate-300"}">
+              <div class="flex min-w-0 items-center gap-2.5">
+                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold ${color}">
+                  ${escapeHTML(name.charAt(0).toUpperCase())}
+                </div>
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-bold text-slate-900">${escapeHTML(name)}</p>
+                  <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
+                    <span class="text-[11px] font-medium text-slate-500">${t("paidLabel")}: ${formatCurrency(b.paid)}</span>
+                    ${netBadge}
+                  </div>
+                </div>
+              </div>
+              <button type="button" data-remove-person="${escapeHTML(name)}" aria-label="Remove ${escapeHTML(name)}" class="ml-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600">
+                <i data-lucide="x" class="h-4 w-4"></i>
+              </button>
+            </div>
+          `;
+        }).join("");
+      }
+
+      // Render Multi-Payer Chips
+      const multiPayerEl = document.getElementById("multi-payer-chips");
+      const singlePayerEl = document.getElementById("single-payer-chips");
+      const multiSplitEl = document.getElementById("multi-split-chips");
+
+      if (participantsList.length === 0) {
+        const emptyChip = `<span class="text-xs font-medium text-slate-400">${escapeHTML(t("emptyPeople"))}</span>`;
+        multiPayerEl.innerHTML = emptyChip;
+        singlePayerEl.innerHTML = emptyChip;
+        multiSplitEl.innerHTML = emptyChip;
+      } else {
+        multiPayerEl.innerHTML = participantsList.map((name) => {
+          const active = selectedMultiPayer === name;
+          return `<button type="button" data-multi-payer="${escapeHTML(name)}" class="shrink-0 rounded-full px-3.5 py-2 text-xs font-bold transition ${active ? "bg-indigo-600 text-white shadow-sm" : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"}">${escapeHTML(name)}</button>`;
+        }).join("");
+
+        singlePayerEl.innerHTML = participantsList.map((name) => {
+          const active = selectedSinglePayer === name;
+          return `<button type="button" data-single-payer="${escapeHTML(name)}" class="shrink-0 rounded-full px-3.5 py-2 text-xs font-bold transition ${active ? "bg-violet-600 text-white shadow-sm" : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"}">${escapeHTML(name)}</button>`;
+        }).join("");
+
+        multiSplitEl.innerHTML = participantsList.map((name) => {
+          const checked = selectedSplitSet.has(name);
+          return `<button type="button" data-split-toggle="${escapeHTML(name)}" class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${checked ? "bg-emerald-600 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-500 hover:bg-slate-50"}">${checked ? "✓ " : ""}${escapeHTML(name)}</button>`;
+        }).join("");
+      }
+
+      // Render Expense History
+      const expContainer = document.getElementById("expense-list-container");
+      if (expenses.length === 0) {
+        expContainer.innerHTML = `<div class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center text-xs font-medium text-slate-500">${escapeHTML(t("emptyHistory"))}</div>`;
+      } else {
+        expContainer.innerHTML = [...expenses].reverse().map((exp) => {
+          const origCurr = exp.currency || selectedCurrency;
+          const converted = convertAmount(Number(exp.amount) || 0, origCurr, selectedCurrency);
+          const showOrig = origCurr !== selectedCurrency;
+          return `
+            <div class="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3.5 transition hover:bg-white">
+              <div class="min-w-0">
+                <p class="truncate text-sm font-bold text-slate-900">${escapeHTML(exp.desc)}</p>
+                <p class="mt-0.5 text-[11px] font-medium text-slate-500">
+                  ${escapeHTML(t("paidByPrefix"))}<span class="font-bold text-slate-700">${escapeHTML(exp.payer)}</span>
+                  · ${escapeHTML(t("splitAmongText"))}${escapeHTML((exp.splitAmong || []).join(", "))}
+                </p>
+              </div>
+              <div class="flex shrink-0 items-center gap-2.5">
+                <div class="text-right">
+                  <p class="text-sm font-extrabold text-slate-900">${formatCurrency(converted)}</p>
+                  ${showOrig ? `<p class="text-[10px] font-semibold text-indigo-600">${formatCurrency(exp.amount, origCurr)}</p>` : ""}
+                </div>
+                <button type="button" data-delete-exp="${escapeHTML(exp.id)}" aria-label="Delete expense" class="flex h-8 w-8 items-center justify-center rounded-xl text-slate-400 transition hover:bg-rose-50 hover:text-rose-600">
+                  <i data-lucide="trash-2" class="h-4 w-4"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      // Render Settlement Transfers
+      const elSettlementListContainer = document.getElementById("settlement-list-container");
+      if (elSettlementListContainer) {
+        if (expenses.length === 0) {
+          elSettlementListContainer.innerHTML = `
+            <div class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-5 text-center">
+              <p class="text-xs font-medium text-slate-500">${escapeHTML(t("noTransfersNoExp"))}</p>
+            </div>
+          `;
+        } else if (transfers.length === 0) {
+          elSettlementListContainer.innerHTML = `
+            <div class="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-5 text-center">
+              <div class="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                <i data-lucide="check-circle-2" class="h-5 w-5"></i>
+              </div>
+              <p class="text-xs font-bold text-emerald-800">${escapeHTML(t("noTransfersNeeded"))}</p>
+            </div>
+          `;
+        } else {
+          elSettlementListContainer.innerHTML = transfers.map((tr) => `
+            <div class="flex items-center justify-between rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3.5">
+              <div class="flex min-w-0 items-center gap-2 text-xs font-bold sm:text-sm">
+                <span class="truncate text-rose-700">${escapeHTML(tr.from)}</span>
+                <span class="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-slate-500 shadow-sm">${escapeHTML(t("paysArrow"))}</span>
+                <span class="truncate text-emerald-700">${escapeHTML(tr.to)}</span>
+              </div>
+              <span class="shrink-0 text-sm font-extrabold text-indigo-700">${formatCurrency(tr.amount)}</span>
+            </div>
+          `).join("");
+        }
+      }
+
+      // Render Individual Net Balances
+      const balContainer = document.getElementById("balances-list-container");
+      if (participantsList.length === 0) {
+        balContainer.innerHTML = `<p class="text-center text-xs font-medium text-slate-400">${escapeHTML(t("emptyPeople"))}</p>`;
+      } else {
+        balContainer.innerHTML = participantsList.map((name) => {
+          const b = balances[name] || { paid: 0, share: 0, net: 0 };
+          const netColor = b.net > 0.005 ? "text-emerald-600" : b.net < -0.005 ? "text-rose-600" : "text-slate-500";
+          const sign = b.net > 0.005 ? "+" : "";
+          return `
+            <div class="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50/60 px-3.5 py-2.5">
+              <div>
+                <p class="text-xs font-bold text-slate-900 sm:text-sm">${escapeHTML(name)}</p>
+                <p class="text-[11px] font-medium text-slate-500">${t("paidLabel")} ${formatCurrency(b.paid)} · Share ${formatCurrency(b.share)}</p>
+              </div>
+              <span class="text-sm font-extrabold ${netColor}">${sign}${formatCurrency(b.net)}</span>
+            </div>
+          `;
+        }).join("");
+      }
+
+      if (window.lucide && typeof window.lucide.createIcons === "function") {
+        window.lucide.createIcons();
+      }
+    }
+
+    // Event Listeners
+    document.getElementById("add-person-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("person-name-input");
+      const name = input.value.trim();
+      if (!name) return;
+      if (!participantsList.includes(name)) {
+        participantsList.push(name);
+        selectedSplitSet.add(name);
+        if (!selectedMultiPayer) selectedMultiPayer = name;
+        if (!selectedSinglePayer) selectedSinglePayer = name;
+      }
+      input.value = "";
+      render();
+      persistState();
+    });
+
+    document.getElementById("participants-grid").addEventListener("click", (e) => {
+      const rmBtn = e.target.closest("[data-remove-person]");
+      if (rmBtn) {
+        e.stopPropagation();
+        const name = rmBtn.getAttribute("data-remove-person");
+        participantsList = participantsList.filter((p) => p !== name);
+        selectedSplitSet.delete(name);
+        render();
+        persistState();
+        return;
+      }
+      const card = e.target.closest("[data-select-person]");
+      if (card) {
+        const name = card.getAttribute("data-select-person");
+        selectedMultiPayer = name;
+        selectedSinglePayer = name;
+        render();
+      }
+    });
+
+    document.getElementById("multi-payer-chips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-multi-payer]");
+      if (!btn) return;
+      selectedMultiPayer = btn.getAttribute("data-multi-payer");
+      render();
+    });
+
+    document.getElementById("single-payer-chips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-single-payer]");
+      if (!btn) return;
+      selectedSinglePayer = btn.getAttribute("data-single-payer");
+      render();
+    });
+
+    document.getElementById("multi-split-chips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-split-toggle]");
+      if (!btn) return;
+      const name = btn.getAttribute("data-split-toggle");
+      if (selectedSplitSet.has(name)) {
+        if (selectedSplitSet.size > 1) selectedSplitSet.delete(name);
+      } else {
+        selectedSplitSet.add(name);
+      }
+      render();
+    });
+
+    document.getElementById("btn-toggle-all-split").addEventListener("click", () => {
+      participantsList.forEach((p) => selectedSplitSet.add(p));
+      render();
+    });
+
+    // Tab Switching
+    const tabMulti = document.getElementById("tab-multi");
+    const tabSingle = document.getElementById("tab-single");
+    const formMulti = document.getElementById("expense-form");
+    const formSingle = document.getElementById("single-payer-form");
+
+    tabMulti.addEventListener("click", () => {
+      tabMulti.className = "flex items-center justify-center gap-1.5 rounded-xl bg-white py-2.5 text-xs font-bold text-indigo-700 shadow-sm transition sm:text-sm";
+      tabSingle.className = "flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold text-slate-600 transition hover:text-slate-900 sm:text-sm";
+      formMulti.classList.remove("hidden");
+      formSingle.classList.add("hidden");
+    });
+
+    tabSingle.addEventListener("click", () => {
+      tabSingle.className = "flex items-center justify-center gap-1.5 rounded-xl bg-white py-2.5 text-xs font-bold text-violet-700 shadow-sm transition sm:text-sm";
+      tabMulti.className = "flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold text-slate-600 transition hover:text-slate-900 sm:text-sm";
+      formSingle.classList.remove("hidden");
+      formMulti.classList.add("hidden");
+    });
+
+    // Submit Multi-Payer Expense
+    formMulti.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (participantsList.length === 0) {
+        showToast(t("toastNeedPerson"));
+        return;
+      }
+      const desc = document.getElementById("exp-desc").value.trim();
+      const amount = parseFloat(document.getElementById("exp-amount").value);
+      const currency = document.getElementById("exp-currency").value;
+      if (!desc || !Number.isFinite(amount) || amount <= 0) return;
+
+      expenses.push({
+        id: "exp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        desc,
+        amount,
+        currency,
+        payer: selectedMultiPayer || participantsList[0],
+        splitAmong: Array.from(selectedSplitSet.size > 0 ? selectedSplitSet : participantsList),
+        createdAt: Date.now()
+      });
+      formMulti.reset();
+      document.getElementById("exp-currency").value = selectedCurrency;
+      showToast(t("toastAddedExp"));
+      render();
+      persistState();
+    });
+
+    // Submit Single-Payer Lump Sum Expense
+    formSingle.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (participantsList.length === 0) {
+        showToast(t("toastNeedPerson"));
+        return;
+      }
+      const desc = document.getElementById("single-desc").value.trim();
+      const amount = parseFloat(document.getElementById("single-amount").value);
+      const currency = document.getElementById("single-currency").value;
+      if (!desc || !Number.isFinite(amount) || amount <= 0) return;
+
+      expenses.push({
+        id: "exp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        desc,
+        amount,
+        currency,
+        payer: selectedSinglePayer || participantsList[0],
+        splitAmong: [...participantsList],
+        createdAt: Date.now()
+      });
+      formSingle.reset();
+      document.getElementById("single-currency").value = selectedCurrency;
+      showToast(t("toastAddedExp"));
+      render();
+      persistState();
+    });
+
+    // Delete Expense
+    document.getElementById("expense-list-container").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-delete-exp]");
+      if (!btn) return;
+      const id = btn.getAttribute("data-delete-exp");
+      expenses = expenses.filter((x) => x.id !== id);
+      render();
+      persistState();
+    });
+
+    // Master Currency Switch
+    document.getElementById("master-currency-select").addEventListener("change", (e) => {
+      selectedCurrency = e.target.value;
+      document.getElementById("exp-currency").value = selectedCurrency;
+      document.getElementById("single-currency").value = selectedCurrency;
+      render();
+      persistState();
+    });
+
+    // Language Toggle
+    document.getElementById("lang-toggle-btn").addEventListener("click", () => {
+      currentLang = currentLang === "zh" ? "en" : "zh";
+      render();
+      persistState();
+    });
+
+    // Clear / Reset Handlers
+    function clearExpensesOnly() {
+      expenses = [];
+      settledTransfers = {};
+      document.getElementById("mobile-menu-dropdown").classList.add("hidden");
+      showToast(t("toastCleared"));
+      render();
+      persistState();
+    }
+
+    function resetAllData() {
+      participantsList = [];
+      expenses = [];
+      settledTransfers = {};
+      selectedSplitSet.clear();
+      document.getElementById("mobile-menu-dropdown").classList.add("hidden");
+      showToast(t("toastReset"));
+      render();
+      persistState();
+    }
+
+    document.getElementById("btn-clear-expenses-desktop").addEventListener("click", clearExpensesOnly);
+    document.getElementById("btn-clear-expenses-mobile").addEventListener("click", clearExpensesOnly);
+    document.getElementById("btn-reset-all-desktop").addEventListener("click", resetAllData);
+    document.getElementById("btn-reset-all-mobile").addEventListener("click", resetAllData);
+
+    // Mobile Menu Dropdown
+    document.getElementById("mobile-menu-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      document.getElementById("mobile-menu-dropdown").classList.toggle("hidden");
+    });
+    document.addEventListener("click", () => {
+      document.getElementById("mobile-menu-dropdown").classList.add("hidden");
+    });
+
+    // Copy Summary (iframe-safe execCommand fallback)
+    document.getElementById("btn-copy-summary").addEventListener("click", () => {
+      const { balances, totalInMaster } = computeBalances();
+      const transfers = computeSettlements(balances);
+      const lines = [
+        `FairSplit Summary (${selectedCurrency})`,
+        `Total Spend: ${formatCurrency(totalInMaster)}`,
+        ""
+      ];
+      if (transfers.length === 0) {
+        lines.push(expenses.length === 0 ? t("noTransfersNoExp") : t("noTransfersNeeded"));
+      } else {
+        transfers.forEach((tr) => {
+          lines.push(`${tr.from} ${t("paysArrow")} ${tr.to}: ${formatCurrency(tr.amount)}`);
+        });
+      }
+      const text = lines.join("\n");
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (err) { /* ignore */ }
+      document.body.removeChild(ta);
+      showToast(t("toastCopied"));
+    });
+
+    // Fetch Live FX Rates
+    async function loadLiveFx() {
+      try {
+        const res = await fetch("https://open.er-api.com/v6/latest/USD");
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json && json.rates) {
+          Object.keys(fxRates).forEach((k) => {
+            const r = Number(json.rates[k]);
+            if (Number.isFinite(r) && r > 0) fxRates[k] = r;
+          });
+          render();
+        }
+      } catch (e) { /* keep fallback rates */ }
+    }
+
+    // Initialize Firebase safely
+    function initFirebase() {
+      if (!firebaseConfig.apiKey || !firebaseConfig.appId) {
+        cloudAvailable = false;
+        updateDbBadge("offline");
+        return;
+      }
+      try {
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        cloudAvailable = true;
+        updateDbBadge("connecting");
+
+        onAuthStateChanged(auth, (user) => {
+          if (user) {
+            currentUser = user;
+            const ref = doc(db, "artifacts", APP_ID, "users", user.uid, "fairsplit", "workspace");
+            if (unsubscribeDoc) unsubscribeDoc();
+            unsubscribeDoc = onSnapshot(ref, (snap) => {
+              if (snap.exists()) {
+                const data = snap.data();
+                if (Array.isArray(data.participantsList)) participantsList = data.participantsList;
+                if (Array.isArray(data.expenses)) expenses = data.expenses;
+                if (data.settledTransfers) settledTransfers = data.settledTransfers;
+                if (data.selectedCurrency) selectedCurrency = data.selectedCurrency;
+                if (data.currentLang === "zh" || data.currentLang === "en") currentLang = data.currentLang;
+                saveLocalBackup();
+                render();
+              }
+              updateDbBadge("saved");
+            }, () => {
+              updateDbBadge("offline");
+            });
+          } else {
+            signInAnonymously(auth).catch(() => updateDbBadge("offline"));
+          }
+        });
+      } catch (e) {
+        cloudAvailable = false;
+        updateDbBadge("offline");
+      }
+    }
+
+    // Boot
+    loadLocalBackup();
+    document.getElementById("exp-currency").value = selectedCurrency;
+    document.getElementById("single-currency").value = selectedCurrency;
+    render();
+    loadLiveFx();
+    initFirebase();
+  </script>
+</body>
+</html>
